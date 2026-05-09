@@ -1,7 +1,7 @@
 // ── Parking ───────────────────────────────────────────────────────────────────
 export type ParkingStatus = 'Available' | 'Occupied' | 'Maintenance';
 export interface ParkingSlot {
-  id: string; status: ParkingStatus; zone: string;
+  id: string; slotNumber: string; status: ParkingStatus; zone: string;
   coordinate: { x: number; y: number };
 }
 

@@ -3,7 +3,7 @@ import { CreditCard, RefreshCw, Download, Send, Clock, CheckCircle, XCircle, Ale
 import { motion, AnimatePresence } from 'motion/react';
 import { useAppStore } from '../store/appStore';
 import { cn } from '../lib/utils';
-import { BillingStatus } from '../types';
+import { BillingStatus } from '../../shared/types';
 
 const STATUS_CONFIG: Record<BillingStatus, { label: string; cls: string }> = {
   Paid: { label: 'Đã thanh toán', cls: 'bg-emerald-100 text-emerald-700' },

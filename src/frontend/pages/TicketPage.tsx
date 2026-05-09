@@ -3,7 +3,7 @@ import { Ticket, Printer, AlertTriangle, CheckCircle, Copy } from 'lucide-react'
 import { motion, AnimatePresence } from 'motion/react';
 import { useAppStore } from '../store/appStore';
 import { cn } from '../lib/utils';
-import { VehicleType } from '../types';
+import { VehicleType } from '../../shared/types';
 
 export default function TicketPage() {
   const { state, dispatch } = useAppStore();

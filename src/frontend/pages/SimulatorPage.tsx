@@ -3,14 +3,14 @@ import { ScanLine, LogIn, LogOut, CheckCircle, XCircle, Clock } from 'lucide-rea
 import { motion, AnimatePresence } from 'motion/react';
 import { useAppStore } from '../store/appStore';
 import { cn } from '../lib/utils';
-import { User } from '../types';
+import { User } from '../../shared/types';
 
 type FeedbackType = 'granted' | 'denied' | 'exit' | null;
 
 export default function SimulatorPage() {
   const { state, dispatch } = useAppStore();
   const { users, sessions } = state;
-  const [selectedUserId, setSelectedUserId] = useState('U001');
+  const [selectedUserId, setSelectedUserId] = useState(users[0]?.id ?? '');
   const [selectedGate, setSelectedGate] = useState('Cổng 1');
   const [feedback, setFeedback] = useState<{ type: FeedbackType; message: string } | null>(null);
 
@@ -103,7 +103,7 @@ export default function SimulatorPage() {
                   <span className="font-bold text-blue-700">Active session</span>
                 </div>
                 <p>Entry: {activeSession.entryTime}</p>
-                <p>Slot: {activeSession.slotId} · {activeSession.zoneName.split(' ').slice(0, 2).join(' ')}</p>
+                <p>Slot: {state.slots.find(s => s.id === activeSession.slotId)?.slotNumber ?? activeSession.slotId} · {activeSession.zoneName.split(' ').slice(0, 2).join(' ')}</p>
               </div>
             )}
 
@@ -160,7 +160,7 @@ export default function SimulatorPage() {
                     </td>
                     <td className="px-4 py-3 text-gray-600">{s.gateId}</td>
                     <td className="px-4 py-3 text-gray-600 text-xs">{s.zoneName.split(' ').slice(0,2).join(' ')}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{s.slotId ?? '—'}</td>
+                    <td className="px-4 py-3 font-mono text-xs">{state.slots.find(slot => slot.id === s.slotId)?.slotNumber ?? s.slotId ?? '—'}</td>
                     <td className="px-4 py-3 text-gray-600 text-xs">{s.entryTime}</td>
                     <td className="px-4 py-3 text-gray-600 text-xs">{s.exitTime ?? '—'}</td>
                     <td className="px-4 py-3 text-gray-600">{s.durationMinutes != null ? `${s.durationMinutes} phút` : '—'}</td>

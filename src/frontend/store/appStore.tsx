@@ -1,15 +1,17 @@
-import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useCallback, useState, useRef } from 'react';
 import {
   User, ParkingSlot, ZoneState, ParkingSession, PricingPolicy,
   BillingRecord, DeviceState, AuditLog, TemporaryTicket, Alert,
   TrafficPoint, SyncReport, ZoneAvailability, LogCategory,
-} from '../types';
+} from '../../shared/types';
 import {
   MOCK_USERS, INITIAL_SLOTS, ZONE_NAMES, ZONE_IDS,
   INITIAL_POLICIES, INITIAL_BILLING, INITIAL_DEVICES,
   INITIAL_LOGS, INITIAL_ALERTS, INITIAL_TICKETS, TRAFFIC_DATA,
 } from '../mock/data';
 import { DATACORE_USERS } from '../mock/datacore';
+import { api, setToken, getToken } from '../lib/api';
+import { syncToAPI } from './apiSync';
 
 // ── Zone computation ──────────────────────────────────────────────────────────
 function computeZones(slots: ParkingSlot[], prevZones: ZoneState[]): ZoneState[] {
@@ -52,13 +54,14 @@ export interface AppState {
   logs: AuditLog[]; tickets: TemporaryTicket[]; alerts: Alert[];
   trafficData: TrafficPoint[]; lastSyncReport: SyncReport | null;
   simRunning: boolean;
+  dbLoaded: boolean;
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────
 export type Action =
   | { type: 'TAP_ENTRY'; userId: string; gateId: string }
   | { type: 'TAP_EXIT'; userId: string }
-  | { type: 'ISSUE_TICKET'; visitorName: string; vehicleType: import('../types').VehicleType; plateNumber: string; gateId: string }
+  | { type: 'ISSUE_TICKET'; visitorName: string; vehicleType: import('../../shared/types').VehicleType; plateNumber: string; gateId: string }
   | { type: 'USE_TICKET'; ticketId: string }
   | { type: 'UPDATE_POLICY'; policy: PricingPolicy }
   | { type: 'ADD_POLICY'; policy: PricingPolicy }
@@ -71,7 +74,8 @@ export type Action =
   | { type: 'RESTORE_DEVICE'; deviceId: string }
   | { type: 'SIM_TICK' }
   | { type: 'RESET' }
-  | { type: 'ADD_LOG'; log: Omit<AuditLog, 'id' | 'timestamp'> };
+  | { type: 'ADD_LOG'; log: Omit<AuditLog, 'id' | 'timestamp'> }
+  | { type: 'LOAD_FROM_API'; payload: Partial<AppState> };
 
 function addLog(logs: AuditLog[], entry: Omit<AuditLog, 'id' | 'timestamp'>): AuditLog[] {
   return [{ id: makeId('L'), timestamp: nowStr(), ...entry }, ...logs].slice(0, 200);
@@ -88,6 +92,7 @@ function initialState(): AppState {
     logs: INITIAL_LOGS, tickets: INITIAL_TICKETS,
     alerts: INITIAL_ALERTS, trafficData: TRAFFIC_DATA,
     lastSyncReport: null, simRunning: true,
+    dbLoaded: false,
   };
 }
 
@@ -272,8 +277,8 @@ function reducer(state: AppState, action: Action): AppState {
     case 'TOGGLE_SLOT': {
       const newSlots = state.slots.map(s => {
         if (s.id !== action.slotId) return s;
-        const next: Record<string, import('../types').ParkingStatus> = { Available: 'Occupied', Occupied: 'Available', Maintenance: 'Available' };
-        return { ...s, status: next[s.status] as import('../types').ParkingStatus };
+        const next: Record<string, import('../../shared/types').ParkingStatus> = { Available: 'Occupied', Occupied: 'Available', Maintenance: 'Available' };
+        return { ...s, status: next[s.status] as import('../../shared/types').ParkingStatus };
       });
       const newZones = computeZones(newSlots, state.zones);
       return { ...state, slots: newSlots, zones: newZones };
@@ -327,6 +332,25 @@ function reducer(state: AppState, action: Action): AppState {
     case 'RESET':
       return initialState();
 
+    case 'LOAD_FROM_API': {
+      const p = action.payload;
+      const slots = (p.slots && p.slots.length > 0) ? p.slots : state.slots;
+      const zones = (p.zones && p.zones.length > 0) ? p.zones : computeZones(slots, state.zones);
+      return {
+        ...state,
+        users: p.users ?? state.users,
+        slots,
+        zones,
+        sessions: p.sessions ?? state.sessions,
+        policies: p.policies ?? state.policies,
+        billingRecords: p.billingRecords ?? state.billingRecords,
+        devices: p.devices ?? state.devices,
+        logs: p.logs ?? state.logs,
+        tickets: p.tickets ?? state.tickets,
+        dbLoaded: true,
+      };
+    }
+
     default:
       return state;
   }
@@ -336,8 +360,90 @@ function reducer(state: AppState, action: Action): AppState {
 interface ContextValue { state: AppState; dispatch: React.Dispatch<Action> }
 const AppContext = createContext<ContextValue | null>(null);
 
+// Auto-login + fetch data from MongoDB on startup
+async function autoLoginAndFetch(): Promise<Partial<AppState>> {
+  try {
+    // Login with seeded admin account if no token exists
+    if (!getToken()) {
+      const loginRes = await api.login('admin@hcmut.edu.vn', 'admin123');
+      setToken(loginRes.token);
+    }
+
+    // Fetch all data in parallel
+    const [users, slots, sessions, policies, billing, devices, logs, tickets, zones] = await Promise.all([
+      api.getUsers(),
+      api.getSlots(),
+      api.getSessions(),
+      api.getPolicies(),
+      api.getBilling(),
+      api.getDevices(),
+      api.getLogs(),
+      api.getTickets(),
+      api.getZones(),
+    ]);
+
+    console.log('✅ Data loaded from MongoDB');
+
+    return {
+      users: users.data as User[],
+      slots: slots.data as ParkingSlot[],
+      sessions: sessions.data as ParkingSession[],
+      policies: policies.data as PricingPolicy[],
+      billingRecords: billing.data as BillingRecord[],
+      devices: devices.data as DeviceState[],
+      logs: logs.data as AuditLog[],
+      tickets: tickets.data as TemporaryTicket[],
+      zones: zones.data as ZoneState[],
+    };
+  } catch (err) {
+    console.warn('⚠️ Could not load from API, using mock data:', err);
+    return {};
+  }
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, initialState);
+  const [loading, setLoading] = useState(true);
+
+  // ── Sync dispatch: wraps dispatch to track actions for API sync ──────────
+  const lastActionRef = useRef<Action | null>(null);
+  const prevStateRef = useRef<AppState>(state);
+
+  const syncDispatch = useCallback((action: Action) => {
+    lastActionRef.current = action;
+    dispatch(action);
+  }, []);
+
+  // After each state update, sync changes to API
+  useEffect(() => {
+    const action = lastActionRef.current;
+    if (!action) return;
+    lastActionRef.current = null;
+
+    // Skip actions that don't need persistence
+    if (['LOAD_FROM_API', 'SIM_TICK', 'RESET'].includes(action.type)) {
+      prevStateRef.current = state;
+      return;
+    }
+
+    const prev = prevStateRef.current;
+    prevStateRef.current = state;
+
+    // Fire-and-forget sync to MongoDB
+    syncToAPI(action, prev, state).catch(err => {
+      console.warn('⚠️ API sync failed:', err);
+    });
+  }, [state]);
+
+  // Fetch data from MongoDB on mount
+  useEffect(() => {
+    autoLoginAndFetch().then((data) => {
+      if (Object.keys(data).length > 0) {
+        dispatch({ type: 'LOAD_FROM_API', payload: data });
+      }
+      setLoading(false);
+    });
+  }, []);
 
   // Simulation loop
   useEffect(() => {
@@ -346,7 +452,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return () => clearInterval(interval);
   }, [state.simRunning]);
 
-  return <AppContext.Provider value={{ state, dispatch }}>{children}</AppContext.Provider>;
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-purple-500 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-gray-500 text-sm">Connecting to database...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return <AppContext.Provider value={{ state, dispatch: syncDispatch }}>{children}</AppContext.Provider>;
 }
 
 export function useAppStore() {

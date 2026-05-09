@@ -3,7 +3,7 @@ import { Settings, Plus, Save, Check } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAppStore } from '../store/appStore';
 import { cn } from '../lib/utils';
-import { PricingPolicy, UserRole, VehicleType } from '../types';
+import { PricingPolicy, UserRole, VehicleType } from '../../shared/types';
 
 const ROLES: UserRole[] = ['Student', 'Staff', 'Guest'];
 const VEHICLES: VehicleType[] = ['Motorbike', 'Bicycle', 'Car'];

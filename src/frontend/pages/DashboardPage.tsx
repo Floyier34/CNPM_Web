@@ -41,8 +41,8 @@ export default function DashboardPage() {
   }), [slots, sessions, devices]);
 
   const scenarioButtons = [
-    { label: 'Student in', action: () => dispatch({ type: 'TAP_ENTRY', userId: 'U001', gateId: 'Cổng 1' }) },
-    { label: 'Student out', action: () => dispatch({ type: 'TAP_EXIT', userId: 'U001' }) },
+    { label: 'Student in', action: () => { const u = state.users[0]; if (u) dispatch({ type: 'TAP_ENTRY', userId: u.id, gateId: 'Cổng 1' }); } },
+    { label: 'Student out', action: () => { const u = state.users[0]; if (u) dispatch({ type: 'TAP_EXIT', userId: u.id }); } },
     { label: 'A full', action: () => { state.slots.filter(s => s.zone === state.zones[0]?.name && s.status === 'Available').forEach(s => dispatch({ type: 'TOGGLE_SLOT', slotId: s.id })); } },
     { label: 'Sync DATACORE', action: () => dispatch({ type: 'RUN_SYNC' }) },
     { label: 'Run billing cycle', action: () => dispatch({ type: 'RUN_BILLING' }) },

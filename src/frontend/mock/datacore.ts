@@ -1,5 +1,5 @@
 // DATACORE snapshot — slightly diverges from local to demonstrate sync
-import { User } from '../types';
+import { User } from '../../shared/types';
 
 export const DATACORE_USERS: User[] = [
   // Existing — unchanged

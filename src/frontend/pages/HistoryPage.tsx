@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { Clock, Filter, Search } from 'lucide-react';
 import { useAppStore } from '../store/appStore';
 import { cn } from '../lib/utils';
-import { LogCategory } from '../types';
+import { LogCategory } from '../../shared/types';
 
 const CAT_COLOR: Record<string, string> = {
   ENTRY_GRANTED: 'bg-emerald-100 text-emerald-700',

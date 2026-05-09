@@ -1,7 +1,7 @@
 import {
   User, ParkingSlot, PricingPolicy, BillingRecord,
   DeviceState, AuditLog, TemporaryTicket, Alert, TrafficPoint,
-} from '../types';
+} from '../../shared/types';
 
 export const ZONE_NAMES = [
   'Zone A (Gate 1 - Ly Thuong Kiet)',
@@ -29,7 +29,7 @@ export const INITIAL_SLOTS: ParkingSlot[] = Array.from({ length: 200 }).map((_, 
   if (i >= 140) zone = ZONE_NAMES[2];
   const r = Math.random();
   const status = r > 0.65 ? 'Occupied' : r > 0.55 ? 'Maintenance' : 'Available';
-  return { id: `S-${i + 1}`, status, zone, coordinate: { x: (i % 10) * 100, y: Math.floor(i / 10) * 100 } };
+  return { id: `S-${i + 1}`, slotNumber: `S-${String(i + 1).padStart(3, '0')}`, status, zone, coordinate: { x: (i % 10) * 100, y: Math.floor(i / 10) * 100 } };
 });
 
 export const INITIAL_POLICIES: PricingPolicy[] = [

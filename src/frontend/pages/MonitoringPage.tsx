@@ -3,7 +3,7 @@ import { Wifi, WifiOff, AlertTriangle, RotateCcw, Power } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useAppStore } from '../store/appStore';
 import { cn } from '../lib/utils';
-import { ParkingStatus } from '../types';
+import { ParkingStatus } from '../../shared/types';
 
 const STATUS_COLOR: Record<ParkingStatus, string> = {
   Available: 'bg-emerald-500 hover:bg-emerald-400',
@@ -75,9 +75,9 @@ export default function MonitoringPage() {
                     whileHover={{ scale: 1.15 }}
                     whileTap={{ scale: 0.95 }}
                     onClick={() => dispatch({ type: 'TOGGLE_SLOT', slotId: slot.id })}
-                    title={`${slot.id}: ${slot.status}`}
+                    title={`${slot.slotNumber ?? slot.id}: ${slot.status}`}
                     className={cn('aspect-square rounded text-[8px] font-bold text-white transition-colors', STATUS_COLOR[slot.status])}>
-                    {slot.id.replace('S-', '')}
+                    {(slot.slotNumber ?? slot.id).replace('S-', '')}
                   </motion.button>
                 ))}
               </div>
